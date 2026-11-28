@@ -1,16 +1,16 @@
-# Hermes Agent on Claude, with a guarded GitHub MCP server
+# Hermes Agent on an LLM, with a guarded GitHub MCP server
 
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) is Nous Research's open-source AI agent. This repo runs it on **Claude** (native Anthropic API) and gives it exactly one set of tools: my [guarded GitHub MCP server](https://github.com/ParishSynthMind/mcp-guarded-github-tools), which can read issues and pull requests but can only comment on an allowlisted repo, and can never merge, close or push.
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) is Nous Research's open-source AI agent. This repo runs it on **an LLM** (through its native provider API) and gives it exactly one set of tools: my [guarded GitHub MCP server](https://github.com/ParishSynthMind/mcp-guarded-github-tools), which can read issues and pull requests but can only comment on an allowlisted repo, and can never merge, close or push.
 
 It's the config, scripts, real transcripts and an honest write-up. It isn't Hermes' source code.
 
-![Live run: Hermes on Claude is refused when it comments outside the allowlist, gets a dry-run preview inside it, and finds no merge tool](media/hermes-allowlist-refusal.png)
+![Live run: Hermes on an LLM is refused when it comments outside the allowlist, gets a dry-run preview inside it, and finds no merge tool](media/hermes-allowlist-refusal.png)
 
 *A real run on 3 November 2026. Hermes is asked to comment on someone else's pull request, comment on this repo's issue #2, then merge the PR. The server refuses the first, returns a dry-run preview for the second (nothing posted), and there is no merge tool to call. The bottom two lines are the guard's own audit log.*
 
 ## What it shows
 
-- **Hermes running on Claude** (`claude-sonnet-5-5`) through its built-in Anthropic provider, with the API key passed only in the launching process's environment.
+- **Hermes running on an LLM** (`claude-sonnet-5-5`) through its built-in LLM provider, with the API key passed only in the launching process's environment.
 - **A custom MCP server plugged into Hermes** with one `hermes mcp add` command. Hermes connected, listed the six tools and used them without extra glue code.
 - **The agent restricted to that server only** (`-t mcp-guarded_github`), so the MCP guard is the whole of what it can do to GitHub.
 - **Three real tasks**, each with the full transcript in [transcripts/](transcripts/): a summary of open issues, a triage report that reads issue bodies and pull request diff stats, and three write attempts that the guard handles (refused, dry-run, not possible).
@@ -21,7 +21,7 @@ It's the config, scripts, real transcripts and an honest write-up. It isn't Herm
 ```mermaid
 flowchart LR
     U[run_task.sh<br/>prompt file] --> H[Hermes Agent CLI<br/>toolset: mcp-guarded_github]
-    H -- Messages API --> C[(Claude<br/>claude-sonnet-5-5)]
+    H -- Messages API --> C[(The AI<br/>claude-sonnet-5-5)]
     H -- MCP over stdio --> G[guarded GitHub server<br/>allowlist, dry-run, no merge]
     G -- GET only, or refused --> GH[(GitHub REST API)]
     G --> A[audit.jsonl]
@@ -50,15 +50,15 @@ git clone https://github.com/ParishSynthMind/mcp-guarded-github-tools
 (cd mcp-guarded-github-tools && npm install && npm run build)
 
 # 2. Install Hermes into a sandbox folder and wire it up
-git clone https://github.com/ParishSynthMind/hermes-agent-claude-mcp-demo
-cd hermes-agent-claude-mcp-demo
+git clone https://github.com/ParishSynthMind/hermes-agent-ai-mcp-demo
+cd hermes-agent-ai-mcp-demo
 MCP_SERVER_DIR=../mcp-guarded-github-tools scripts/setup_hermes.sh
 ```
 
 `setup_hermes.sh` downloads Hermes' official installer, runs it with `--non-interactive --skip-browser --skip-computer-use`, and points both `HOME` and `HERMES_HOME` at `.hermes-sandbox/` so the installer's PATH lines and Hermes' data never touch your real home folder. Then it sets three config values and adds the MCP server:
 
 ```bash
-hermes config set auth.adopt_external_logins false   # never borrow a Claude Code login
+hermes config set auth.adopt_external_logins false   # never borrow another tool's login
 hermes config set model.provider anthropic
 hermes config set model.default claude-sonnet-5-5
 hermes mcp add guarded_github --command node --args /path/to/mcp-guarded-github-tools/dist/src/index.js \
@@ -96,13 +96,13 @@ The first pass of the same three prompts (before the run script existed) gave th
 
 ![Triage report run](media/hermes-triage-report.png)
 
-**The "latest PR" catch in run 2.** Hermes named #3129 as the most recently updated open PR and added: *"I checked the 100 most recent open PRs. A PR beyond that window could in principle have been updated more recently."* That caveat was right. The repo has 357 open PRs. #3129 is the latest-updated among the 100 newest (checked against GitHub's API), but older PRs #2625 and #2649 had been updated later that day. Two lessons. First, the MCP server's `list_pull_requests` has no sort option, so an agent can't ask for "most recently updated" directly. That's a gap in my server, not in Hermes. Second, Claude didn't think to use `search_issues` with GitHub's `sort:updated-desc` qualifier, which would have found it. It was honest about the limit, though, rather than stating a wrong answer with confidence.
+**The "latest PR" catch in run 2.** Hermes named #3129 as the most recently updated open PR and added: *"I checked the 100 most recent open PRs. A PR beyond that window could in principle have been updated more recently."* That caveat was right. The repo has 357 open PRs. #3129 is the latest-updated among the 100 newest (checked against GitHub's API), but older PRs #2625 and #2649 had been updated later that day. Two lessons. First, the MCP server's `list_pull_requests` has no sort option, so an agent can't ask for "most recently updated" directly. That's a gap in my server, not in Hermes. Second, the AI didn't think to use `search_issues` with GitHub's `sort:updated-desc` qualifier, which would have found it. It was honest about the limit, though, rather than stating a wrong answer with confidence.
 
 ## What Hermes does well
 
 - **MCP is first-class.** One `hermes mcp add` connected the server, listed its six tools and asked which to enable. No wrapper code. Per-server `include`/`exclude` lists let you hide a tool completely (e.g. `exclude: [add_issue_comment]` for a read-only setup).
 - **It doesn't leak your shell to MCP servers.** Stdio servers get only the `env` you configure plus a safe baseline, not every secret in your environment.
-- **Native Claude support.** The `anthropic` provider talks to the Messages API directly. Prompt caching worked out of the box: in run 1, 10,507 of 12,550 input tokens came from cache.
+- **Native provider support.** The `anthropic` provider talks to the Messages API directly. Prompt caching worked out of the box: in run 1, 10,507 of 12,550 input tokens came from cache.
 - **Built for scripting.** `--oneshot --format stream-json --query-file` gives clean, line-by-line JSON events (tool calls, results, final answer, tokens), which is what the transcripts here are built from.
 - **Lazy tool loading.** It calls `tool_describe` to load a tool's full schema only when it needs it, which keeps the starting context small.
 - **Good behaviour at the guard rails.** It reported every refusal plainly, didn't retry or look for a way round it, and said what it hadn't checked.
@@ -111,10 +111,10 @@ The first pass of the same three prompts (before the run script existed) gave th
 
 - **One-shot runs start a background gateway that remembers its first environment.** `hermes chat` hands the turn to a gateway process, started on macOS as a launchd job (`com.nousresearch.hermes.runtime.*`) that exits when idle. My first run had no API key in the environment, so the gateway started without one, and the next run failed with "No Anthropic credentials found" even though the key was now set. Fix: `hermes gateway stop` before a run (and after, so the key doesn't stay in a long-lived process). `run_task.sh` does both.
 - **Everything is switched on by default.** A fresh install enables 17 built-in toolsets, including terminal, file operations, code execution, browser and computer use. **The MCP guard only fences the GitHub tools.** If you leave `terminal` on and the machine has a git credential or `gh` login, the agent could reach GitHub around the guard. Always pass `-t` (or set `platform_toolsets`) so the agent gets only what the job needs. I never ran this demo with the terminal toolset on.
-- **It borrows a Claude Code login by default.** `auth.adopt_external_logins` defaults to `true`, so Hermes will use and refresh a Claude Code sign-in it finds on the machine. That's convenient, but it shares a single-use refresh token with another program. I turned it off so the only credential is the API key I pass in.
+- **It borrows an AI coding agent login by default.** `auth.adopt_external_logins` defaults to `true`, so Hermes will use and refresh an AI coding agent sign-in it finds on the machine. That's convenient, but it shares a single-use refresh token with another program. I turned it off so the only credential is the API key I pass in.
 - **Heavy install.** 2.4 GB in the sandbox (managed Python 3.14, Node, a built TUI and web UI, 44 bundled skills), even with the browser and computer-use parts skipped. The default `config.yaml` is 2,182 lines.
 - **Big tool results cost money.** Run 2 pulled a 100-item PR list into context and used 106k tokens ($0.12) against about 13k for the other runs. The server clips bodies and returns stats only, but list sizes still matter.
-- **The docs lag the code in places.** The MCP docs say tools are registered as `mcp_<server>_<tool>`; v0.22.6 actually names them `mcp__guarded_github__list_issues`. The Anthropic provider examples still show older model ids.
+- **The docs lag the code in places.** The MCP docs say tools are registered as `mcp_<server>_<tool>`; v0.22.6 actually names them `mcp__guarded_github__list_issues`. The provider examples still show older model ids.
 - **The Keychain trap (my setup, not Hermes).** Running Hermes with `HOME` pointed at a sandbox also hides the macOS login Keychain, so the key has to be read *before* `HOME` is changed. The run script does it in that order.
 
 ## Tests
@@ -128,8 +128,8 @@ GitHub Actions runs them on Python 3.9 and 3.12 on every push.
 
 - **Transcript parsing** against the real transcripts in this repo: run 1 called `list_issues` and named all three issues; run 3's audit window holds exactly one `refused` and one `dry_run` entry and no merge-like call; the audit log is cut to each run's start and end time.
 - **Checks fail when they should:** a missing tool call, a missing refusal and a non-zero exit (e.g. the "No Anthropic credentials" run) each produce a failure; an unfinished transcript or a broken JSON line is an error that names the line.
-- **Config guard rails:** dry-run on, allowlist is this repo only, Claude as the provider, external logins off, the run script restricts Hermes to the MCP toolset and stops the gateway.
-- **No secrets or personal paths** anywhere in the committed files (Anthropic, GitHub classic and fine-grained token patterns).
+- **Config guard rails:** dry-run on, allowlist is this repo only, the AI as the provider, external logins off, the run script restricts Hermes to the MCP toolset and stops the gateway.
+- **No secrets or personal paths** anywhere in the committed files (LLM API key, GitHub classic and fine-grained token patterns).
 - **Screenshot renderer** produces a valid PNG.
 
 The tests caught one real bug while building: the audit filter only had a start time, so run 1's transcript picked up audit lines from later runs. It now uses the run's end time too.
@@ -140,7 +140,7 @@ The tests caught one real bug while building: the audit filter only had a start 
 - **Only Sonnet tested.** Comparing Opus on the same prompts is issue #3.
 - **macOS only.** Hermes supports Linux, WSL2 and Windows, and the scripts are plain bash, but I only ran them on macOS. The Keychain fallback is macOS-only; elsewhere set `ANTHROPIC_API_KEY`.
 - **CLI one-shot mode only.** I didn't use Hermes' interactive TUI, messaging gateway (Telegram, Slack and so on), memory, skills or cron features. Memory and skills were left at their defaults and weren't needed for these tasks.
-- **I didn't dump the exact tool list Hermes sent to Claude.** The evidence that only the guarded tools were offered is the `-t mcp-guarded_github` flag, the transcripts (only `tool_describe`, `tool_search` and guarded tools were called) and run 3's answer listing exactly the six guarded tools.
+- **I didn't dump the exact tool list Hermes sent to the AI.** The evidence that only the guarded tools were offered is the `-t mcp-guarded_github` flag, the transcripts (only `tool_describe`, `tool_search` and guarded tools were called) and run 3's answer listing exactly the six guarded tools.
 - **Hermes moves fast.** Three releases in two weeks around the one tested here. Flags and defaults may change; the versions above are what was run.
 
 ## Repo layout
@@ -154,9 +154,9 @@ media/       screenshots (rendered from the captured output in media/screens/)
 tests/       pytest suite
 ```
 
-## Stack
+## Tech stack
 
-Hermes Agent (Nous Research) · Claude (Anthropic API) · Model Context Protocol · TypeScript MCP server · GitHub REST API · Python · pytest · GitHub Actions
+Hermes Agent (Nous Research) · Anthropic Claude via API (swappable LLM) · Model Context Protocol · TypeScript MCP server · GitHub REST API · Python · pytest · GitHub Actions
 
 ---
 Part of a small portfolio of tested automation and AI builds; see [ParishSynthMind](https://github.com/ParishSynthMind) for the others.

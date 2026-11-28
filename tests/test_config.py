@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_guard_config_is_locked_down():
     cfg = json.loads((ROOT / "config" / "guard-config.json").read_text())
     assert cfg["dryRun"] is True
-    assert cfg["commentAllowlist"] == ["ParishSynthMind/hermes-agent-claude-mcp-demo"]
+    assert cfg["commentAllowlist"] == ["ParishSynthMind/hermes-agent-ai-mcp-demo"]
     assert cfg["maxCommentLength"] <= 2000
 
 

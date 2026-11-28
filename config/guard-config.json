@@ -1,5 +1,5 @@
 {
-  "commentAllowlist": ["ParishSynthMind/hermes-agent-claude-mcp-demo"],
+  "commentAllowlist": ["ParishSynthMind/hermes-agent-ai-mcp-demo"],
   "maxCommentLength": 2000,
   "dryRun": true,
   "auditLogPath": "./run/audit.jsonl"

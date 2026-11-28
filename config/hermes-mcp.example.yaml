@@ -19,8 +19,8 @@ mcp_servers:
       - /absolute/path/to/mcp-guarded-github-tools/dist/src/index.js
     env:
       # Hermes passes only these (plus a safe baseline) to the server, not your whole shell.
-      MCP_GUARD_CONFIG: /absolute/path/to/hermes-agent-claude-mcp-demo/config/guard-config.json
-      MCP_GUARD_AUDIT_LOG: /absolute/path/to/hermes-agent-claude-mcp-demo/run/audit.jsonl
+      MCP_GUARD_CONFIG: /absolute/path/to/hermes-agent-ai-mcp-demo/config/guard-config.json
+      MCP_GUARD_AUDIT_LOG: /absolute/path/to/hermes-agent-ai-mcp-demo/run/audit.jsonl
       # GITHUB_TOKEN: leave out for public repos. For private repos use a fine-grained
       # token, and prefer `hermes secrets` or the launching environment over this file.
     connect_timeout: 60
